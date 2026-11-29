@@ -5,6 +5,8 @@ from django.core.cache import cache
 from apps.users.models import OTP
 from apps.users.services.otp import OTPService
 
+from datetime import timedelta
+from django.utils import timezone
 
 User = get_user_model()
 
@@ -48,3 +50,60 @@ class OTPServiceTests(TestCase):
 
         # Verify the OTP expires in the future.
         self.assertGreater(otp.expires_at, otp.created_at)
+        
+    def test_verify_otp_with_correct_code(self):
+        otp, raw_code = OTPService.create_otp(
+            user=self.user,
+            purpose=OTP.Purpose.LOGIN,
+        )
+
+        verified_otp = OTPService.verify_otp(
+            user=self.user,
+            code=raw_code,
+            purpose=OTP.Purpose.LOGIN,
+        )
+
+        self.assertEqual(verified_otp.pk, otp.pk)
+        self.assertIsNotNone(verified_otp.consumed_at)
+        self.assertEqual(verified_otp.attempts, 1)
+
+    def test_verify_otp_with_wrong_code(self):
+        otp, raw_code = OTPService.create_otp(
+            user=self.user,
+            purpose=OTP.Purpose.LOGIN,
+        )
+
+        wrong_code = "000000" if raw_code != "000000" else "000001"
+
+        with self.assertRaises(ValueError):
+            OTPService.verify_otp(
+                user=self.user,
+                code=wrong_code,
+                purpose=OTP.Purpose.LOGIN,
+            )
+
+        otp.refresh_from_db()
+
+        self.assertEqual(otp.attempts, 1)
+        self.assertIsNone(otp.consumed_at)
+
+    def test_verify_expired_otp(self):
+        otp, raw_code = OTPService.create_otp(
+            user=self.user,
+            purpose=OTP.Purpose.LOGIN,
+        )
+
+        otp.expires_at = timezone.now() - timedelta(minutes=1)
+        otp.save(update_fields=["expires_at"])
+
+        with self.assertRaises(ValueError):
+            OTPService.verify_otp(
+                user=self.user,
+                code=raw_code,
+                purpose=OTP.Purpose.LOGIN,
+            )
+
+        otp.refresh_from_db()
+
+        self.assertEqual(otp.attempts, 0)
+        self.assertIsNone(otp.consumed_at)
