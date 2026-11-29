@@ -171,4 +171,85 @@ class OTPServiceTests(TestCase):
         self.assertEqual(verified_otp.pk, second_otp.pk)
         self.assertIsNotNone(verified_otp.consumed_at)
         
-    
+    def test_otp_maximum_verify_attempts(self):
+        otp, raw_code = OTPService.create_otp(
+            user=self.user,
+            purpose=OTP.Purpose.LOGIN,
+        )
+
+        wrong_code = "000000" if raw_code != "000000" else "000001"
+
+        for _ in range(otp.max_attempts):
+            with self.assertRaises(ValueError):
+                OTPService.verify_otp(
+                    user=self.user,
+                    code=wrong_code,
+                    purpose=OTP.Purpose.LOGIN,
+                )
+
+        otp.refresh_from_db()
+
+        self.assertEqual(otp.attempts, otp.max_attempts)
+        self.assertIsNone(otp.consumed_at)
+
+        # An additional attempt must be rejected without increasing the counter.
+        with self.assertRaises(ValueError):
+            OTPService.verify_otp(
+                user=self.user,
+                code=wrong_code,
+                purpose=OTP.Purpose.LOGIN,
+            )
+
+        otp.refresh_from_db()
+
+        self.assertEqual(otp.attempts, otp.max_attempts)
+        
+    def test_otp_cannot_be_used_for_different_purpose(self):
+        otp, raw_code = OTPService.create_otp(
+            user=self.user,
+            purpose=OTP.Purpose.LOGIN,
+        )
+
+        # The login OTP must not work for password reset.
+        with self.assertRaises(ValueError):
+            OTPService.verify_otp(
+                user=self.user,
+                code=raw_code,
+                purpose=OTP.Purpose.PASSWORD_RESET,
+            )
+
+        # The original login OTP should remain valid.
+        otp.refresh_from_db()
+
+        self.assertIsNone(otp.consumed_at)
+        self.assertEqual(otp.attempts, 0)
+
+        verified_otp = OTPService.verify_otp(
+            user=self.user,
+            code=raw_code,
+            purpose=OTP.Purpose.LOGIN,
+        )
+
+        self.assertEqual(verified_otp.pk, otp.pk)
+        self.assertIsNotNone(verified_otp.consumed_at)
+
+    def test_otp_send_rate_limit(self):
+        for _ in range(OTPService.MAX_SEND_ATTEMPTS):
+            OTPService.create_otp(
+                user=self.user,
+                purpose=OTP.Purpose.LOGIN,
+            )
+
+        with self.assertRaises(ValueError):
+            OTPService.create_otp(
+                user=self.user,
+                purpose=OTP.Purpose.LOGIN,
+            )
+
+        self.assertEqual(
+            OTP.objects.filter(
+                user=self.user,
+                purpose=OTP.Purpose.LOGIN,
+            ).count(),
+            OTPService.MAX_SEND_ATTEMPTS,
+        )
