@@ -56,20 +56,30 @@ class OTPService:
         if not cls.can_send_otp(user.phone_number, purpose):
             raise ValueError("Too many OTP requests. Try again later.")
 
+        now = timezone.now()
         code = cls.generate_code()
+
+        with transaction.atomic():
+            OTP.objects.filter(
+                user=user,
+                purpose=purpose,
+                consumed_at__isnull=True,
+            ).update(
+                consumed_at=now
+            )
 
         otp = OTP.objects.create(
             user=user,
             code_hash=cls.hash_code(code),
             purpose=purpose,
-            expires_at=timezone.now() + timedelta(
+            expires_at=now + timedelta(
                 minutes=cls.OTP_EXPIRY_MINUTES
             ),
         )
 
         cls.mark_send_attempt(user.phone_number, purpose)
 
-        return otp, code
+        return otp, code    
 
     @classmethod
     def verify_otp(cls, user, code, purpose):
