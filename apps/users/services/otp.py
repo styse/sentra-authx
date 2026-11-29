@@ -1,6 +1,7 @@
 
 import hashlib
 import secrets
+import hmac
 from datetime import timedelta
 
 from django.conf import settings
@@ -72,6 +73,9 @@ class OTPService:
 
     @classmethod
     def verify_otp(cls, user, code, purpose):
+        error = None
+        verified_otp = None
+
         with transaction.atomic():
             otp = (
                 OTP.objects
@@ -86,22 +90,29 @@ class OTPService:
             )
 
             if otp is None:
-                raise ValueError("Invalid or expired OTP.")
+                error = "Invalid or expired OTP."
 
-            if otp.is_expired():
-                raise ValueError("Invalid or expired OTP.")
+            elif otp.is_expired():
+                error = "Invalid or expired OTP."
 
-            if otp.has_exceeded_attempts():
-                raise ValueError("Maximum OTP attempts exceeded.")
+            elif otp.has_exceeded_attempts():
+                error = "Maximum OTP attempts exceeded."
 
-            otp.attempts += 1
+            else:
+                otp.attempts += 1
 
-            if otp.code_hash != cls.hash_code(code):
-                otp.save(update_fields=["attempts"])
-                raise ValueError("Invalid or expired OTP.")
+                if not hmac.compare_digest(
+                    otp.code_hash,
+                    cls.hash_code(code),
+                ):
+                    error = "Invalid or expired OTP."
+                else:
+                    otp.consumed_at = timezone.now()
+                    verified_otp = otp
 
-            otp.consumed_at = timezone.now()
+                otp.save(update_fields=["attempts", "consumed_at"])
 
-            otp.save(update_fields=["attempts", "consumed_at"])
+        if error:
+            raise ValueError(error)
 
-            return otp
+        return verified_otp
