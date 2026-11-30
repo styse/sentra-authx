@@ -1,16 +1,16 @@
-
 import hashlib
 import secrets
 import hmac
-from datetime import timedelta
+
 
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
-from apps.users.models import OTP
+from datetime import timedelta
 
+from apps.users.models import OTP
 
 class OTPService:
 
@@ -26,8 +26,10 @@ class OTPService:
 
     @staticmethod
     def hash_code(code):
-        return hashlib.sha256(
-            f"{settings.SECRET_KEY}:{code}".encode()
+        return hmac.new(
+            settings.SECRET_KEY.encode(),
+            code.encode(),
+            hashlib.sha256,
         ).hexdigest()
 
     @staticmethod
