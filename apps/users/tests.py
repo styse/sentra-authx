@@ -274,7 +274,7 @@ class OTPCleanupCommandTests(TestCase):
         )
         OTP.objects.filter(pk=old_otp.pk).update(
             created_at=timezone.now() - timedelta(days=31)
-)
+        )
         recent_otp = OTP.objects.create(
             user=self.user,
             code_hash="recent_hash",
@@ -298,3 +298,27 @@ class OTPCleanupCommandTests(TestCase):
         )
 
         self.assertIn("Deleted 1 old OTP records.", output.getvalue())
+        
+    def test_cleanup_rejects_invalid_days(self):
+        old_otp = OTP.objects.create(
+            user=self.user,
+            code_hash="old_hash",
+            purpose=OTP.Purpose.LOGIN,
+            expires_at=timezone.now(),
+        )
+
+        OTP.objects.filter(pk=old_otp.pk).update(
+            created_at=timezone.now() - timedelta(days=31)
+        )
+
+        output = StringIO()
+
+        call_command("cleanup_otps", "--days", "0", stderr=output)
+
+        self.assertTrue(
+            OTP.objects.filter(pk=old_otp.pk).exists()
+        )
+        self.assertIn(
+            "Retention days must be at least 1.",
+            output.getvalue(),
+        )
