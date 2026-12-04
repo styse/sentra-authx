@@ -9,8 +9,11 @@ from apps.users.services.otp import OTPService
 from datetime import timedelta
 from django.utils import timezone
 
-from io import StringIO
+from rest_framework.test import APIClient
+from django.urls import reverse
+from unittest.mock import patch
 
+from io import StringIO
 
 User = get_user_model()
 
@@ -321,4 +324,37 @@ class OTPCleanupCommandTests(TestCase):
         self.assertIn(
             "Retention days must be at least 1.",
             output.getvalue(),
+        )
+        
+
+class RequestOTPViewTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            phone_number="+49123456789",
+            password="TestPassword123!",
+        )
+        self.url = reverse("otp-request")
+        
+    @patch("apps.users.views.OTPService.create_otp")
+    def test_request_otp_for_existing_user(self, mock_create_otp):
+        mock_create_otp.return_value = (None, "123456")
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": "+49123456789",
+                "purpose": OTP.Purpose.LOGIN,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["detail"],
+            "If the account exists, an OTP will be sent.",
+        )
+        mock_create_otp.assert_called_once_with(
+            self.user,
+            OTP.Purpose.LOGIN,
         )
