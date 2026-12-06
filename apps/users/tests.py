@@ -374,3 +374,25 @@ class RequestOTPViewTests(TestCase):
             response.data["detail"],
             "If the account exists, an OTP will be sent.",
         )
+        
+    @patch("apps.users.views.OTPService.create_otp")
+    def test_request_otp_rate_limit(self, mock_create_otp):
+        mock_create_otp.side_effect = ValueError(
+            "Too many OTP requests. Try again later."
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": "+49123456789",
+                "purpose": OTP.Purpose.LOGIN,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(
+            response.data["detail"],
+            "Too many OTP requests. Try again later.",
+        )
+        mock_create_otp.assert_called_once()
