@@ -358,3 +358,19 @@ class RequestOTPViewTests(TestCase):
             self.user,
             OTP.Purpose.LOGIN,
         )
+
+    def test_request_otp_for_unknown_phone_number(self):
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": "+49111111111",
+                "purpose": OTP.Purpose.LOGIN,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["detail"],
+            "If the account exists, an OTP will be sent.",
+        )
