@@ -396,3 +396,16 @@ class RequestOTPViewTests(TestCase):
             "Too many OTP requests. Try again later.",
         )
         mock_create_otp.assert_called_once()
+        
+    @patch("apps.users.views.OTPService.create_otp")
+    def test_request_otp_with_invalid_data(self, mock_create_otp):
+        response = self.client.post(
+            self.url,
+            {
+                "purpose": OTP.Purpose.LOGIN,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        mock_create_otp.assert_not_called()
