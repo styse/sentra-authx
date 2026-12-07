@@ -486,3 +486,32 @@ class VerifyOTPViewTests(TestCase):
 
         mock_create_token.assert_not_called()
         mock_create_session.assert_not_called()
+        
+    @patch("apps.users.views.create_user_session")
+    @patch("apps.users.views.AuthToken.objects.create")
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_verify_otp_for_unknown_user(
+        self,
+        mock_verify_otp,
+        mock_create_token,
+        mock_create_session,
+    ):
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": "+49111111111",
+                "code": "123456",
+                "purpose": OTP.Purpose.LOGIN,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.data["detail"],
+            "Invalid or expired OTP.",
+        )
+
+        mock_verify_otp.assert_not_called()
+        mock_create_token.assert_not_called()
+        mock_create_session.assert_not_called()
