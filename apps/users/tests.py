@@ -325,7 +325,6 @@ class OTPCleanupCommandTests(TestCase):
             "Retention days must be at least 1.",
             output.getvalue(),
         )
-        
 
 class RequestOTPViewTests(TestCase):
     def setUp(self):
@@ -408,4 +407,50 @@ class RequestOTPViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        mock_create_otp.assert_not_called()
+        mock_create_otp.assert_not_called() 
+
+class VerifyOTPViewTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            phone_number="+49123456789",
+            password="TestPassword123!",
+        )
+        self.url = reverse("otp-verify")
+        
+    @patch("apps.users.views.create_user_session")
+    @patch("apps.users.views.AuthToken.objects.create")
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_verify_otp_success(
+        self,
+        mock_verify_otp,
+        mock_create_token,
+        mock_create_session,
+    ):
+        mock_verify_otp.return_value = object()
+        mock_create_token.return_value = (None, "fake-token")
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": "+49123456789",
+                "code": "123456",
+                "purpose": OTP.Purpose.LOGIN,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["token"], "fake-token")
+        self.assertEqual(
+            response.data["user"]["phone_number"],
+            self.user.phone_number,
+        )
+
+        mock_verify_otp.assert_called_once_with(
+            user=self.user,
+            code="123456",
+            purpose=OTP.Purpose.LOGIN,
+        )
+        mock_create_token.assert_called_once_with(self.user)
+        mock_create_session.assert_called_once()
