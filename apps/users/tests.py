@@ -529,3 +529,29 @@ class VerifyOTPViewTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         mock_verify_otp.assert_not_called()
+        
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_verify_phone_verification_success(self, mock_verify_otp):
+        mock_verify_otp.return_value = object()
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": self.user.phone_number,
+                "code": "123456",
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["detail"],
+            "OTP verified successfully.",
+        )
+
+        mock_verify_otp.assert_called_once_with(
+            user=self.user,
+            code="123456",
+            purpose=OTP.Purpose.PHONE_VERIFICATION,
+        )
