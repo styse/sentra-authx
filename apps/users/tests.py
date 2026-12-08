@@ -555,3 +555,18 @@ class VerifyOTPViewTests(TestCase):
             code="123456",
             purpose=OTP.Purpose.PHONE_VERIFICATION,
         )
+    
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_verify_otp_with_invalid_purpose(self, mock_verify_otp):
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": self.user.phone_number,
+                "code": "123456",
+                "purpose": "INVALID_PURPOSE",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        mock_verify_otp.assert_not_called()
