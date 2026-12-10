@@ -225,9 +225,11 @@ class VerifyOTPView(generics.GenericAPIView):
             )
 
         if purpose == OTP.Purpose.PHONE_VERIFICATION:
-            # Phone verification will be implemented in a later step.
+            user.is_phone_verified = True
+            user.save(update_fields=["is_phone_verified"])
+
             return Response(
-                {"detail": "OTP verified successfully."},
+                {"detail": "Phone number verified successfully."},
                 status=status.HTTP_200_OK,
             )
 
