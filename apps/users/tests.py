@@ -533,7 +533,8 @@ class VerifyOTPViewTests(TestCase):
     @patch("apps.users.views.OTPService.verify_otp")
     def test_verify_phone_verification_success(self, mock_verify_otp):
         mock_verify_otp.return_value = object()
-
+        self.client.force_authenticate(user=self.user)
+        
         response = self.client.post(
             self.url,
             {
@@ -577,7 +578,8 @@ class VerifyOTPViewTests(TestCase):
     @patch("apps.users.views.OTPService.verify_otp")
     def test_invalid_otp_does_not_verify_phone(self, mock_verify_otp):
         mock_verify_otp.side_effect = ValueError("Invalid or expired OTP.")
-
+        self.client.force_authenticate(user=self.user)
+        
         response = self.client.post(
             self.url,
             {
@@ -592,3 +594,25 @@ class VerifyOTPViewTests(TestCase):
 
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_phone_verified)
+        
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_phone_verification_requires_authentication(self, mock_verify_otp):
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": self.user.phone_number,
+                "code": "123456",
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.data["detail"],
+            "Authentication required.",
+        )
+
+        mock_verify_otp.assert_not_called()
+        
+    
