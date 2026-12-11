@@ -545,6 +545,14 @@ class VerifyOTPViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+        
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.is_phone_verified)
+        self.assertEqual(
+            response.data["detail"],
+            "Phone number verified successfully.",
+        )
+        
         self.assertEqual(
             response.data["detail"],
             "OTP verified successfully.",
