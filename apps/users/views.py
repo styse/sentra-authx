@@ -172,6 +172,7 @@ class RequestOTPView(generics.GenericAPIView):
 class VerifyOTPView(generics.GenericAPIView):
     serializer_class = OTPVerifySerializer
     permission_classes = [AllowAny]
+    authentication_classes = [TokenAuthentication]
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -181,9 +182,23 @@ class VerifyOTPView(generics.GenericAPIView):
         code = serializer.validated_data["code"]
         purpose = serializer.validated_data["purpose"]
 
-        user = User.objects.filter(
-            phone_number=phone_number
-        ).first()
+        if purpose == OTP.Purpose.PHONE_VERIFICATION:
+            if not request.user.is_authenticated:
+                return Response(
+                    {"detail": "Authentication required."},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+
+            user = request.user
+
+            if user.phone_number != phone_number:
+                return Response(
+                    {"detail": "Invalid phone number."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        else:
+            user = User.objects.filter(phone_number=phone_number).first()
 
         if user is None:
             return Response(
