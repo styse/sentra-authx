@@ -552,11 +552,6 @@ class VerifyOTPViewTests(TestCase):
             response.data["detail"],
             "Phone number verified successfully.",
         )
-        
-        self.assertEqual(
-            response.data["detail"],
-            "OTP verified successfully.",
-        )
 
         mock_verify_otp.assert_called_once_with(
             user=self.user,
