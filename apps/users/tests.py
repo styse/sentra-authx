@@ -670,3 +670,23 @@ class VerifyOTPViewTests(TestCase):
             code="123456",
             purpose=OTP.Purpose.PHONE_VERIFICATION,
         )
+        
+    def test_phone_verification_with_invalid_token(self):
+        self.client.credentials(
+            HTTP_AUTHORIZATION="Token invalid-token"
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": self.user.phone_number,
+                "code": "123456",
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_phone_verified)
