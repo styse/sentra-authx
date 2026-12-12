@@ -615,4 +615,26 @@ class VerifyOTPViewTests(TestCase):
 
         mock_verify_otp.assert_not_called()
         
-    
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_user_cannot_verify_another_users_phone(self, mock_verify_otp):
+        another_user = User.objects.create_user(
+            phone_number="+49111111111",
+            password="TestPassword123!",
+        )
+
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": another_user.phone_number,
+                "code": "123456",
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["detail"], "Invalid phone number.")
+
+        mock_verify_otp.assert_not_called()
