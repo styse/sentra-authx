@@ -9,6 +9,7 @@ from apps.users.services.otp import OTPService
 from datetime import timedelta
 from django.utils import timezone
 
+from knox.models import AuthToken
 from rest_framework.test import APIClient
 from django.urls import reverse
 from unittest.mock import patch
@@ -638,3 +639,34 @@ class VerifyOTPViewTests(TestCase):
         self.assertEqual(response.data["detail"], "Invalid phone number.")
 
         mock_verify_otp.assert_not_called()
+        
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_phone_verification_with_valid_knox_token(self, mock_verify_otp):
+        mock_verify_otp.return_value = object()
+
+        _, token = AuthToken.objects.create(self.user)
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Token {token}"
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": self.user.phone_number,
+                "code": "123456",
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.is_phone_verified)
+
+        mock_verify_otp.assert_called_once_with(
+            user=self.user,
+            code="123456",
+            purpose=OTP.Purpose.PHONE_VERIFICATION,
+        )
