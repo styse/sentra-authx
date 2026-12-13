@@ -690,3 +690,43 @@ class VerifyOTPViewTests(TestCase):
 
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_phone_verified)
+        
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_phone_verification_uses_authenticated_user(
+        self,
+        mock_verify_otp,
+    ):
+        another_user = User.objects.create_user(
+            phone_number="+49111111111",
+            password="TestPassword123!",
+        )
+
+        _, token = AuthToken.objects.create(another_user)
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Token {token}"
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": another_user.phone_number,
+                "code": "123456",
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        another_user.refresh_from_db()
+        self.assertTrue(another_user.is_phone_verified)
+
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_phone_verified)
+
+        mock_verify_otp.assert_called_once_with(
+            user=another_user,
+            code="123456",
+            purpose=OTP.Purpose.PHONE_VERIFICATION,
+        )
