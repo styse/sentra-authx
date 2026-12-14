@@ -150,8 +150,6 @@ class RequestOTPView(generics.GenericAPIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-        # Temporary development-only delivery.
-        print(f"DEBUG OTP for {phone_number}: {code}")
 
         return Response(
             {"detail": "If the account exists, an OTP will be sent."},
