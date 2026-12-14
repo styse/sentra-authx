@@ -207,7 +207,7 @@ class VerifyOTPView(generics.GenericAPIView):
             )
 
         try:
-            otp = OTPService.verify_otp(
+            OTPService.verify_otp(
                 user=user,
                 code=code,
                 purpose=purpose,
@@ -219,7 +219,7 @@ class VerifyOTPView(generics.GenericAPIView):
             )
 
         if purpose == OTP.Purpose.LOGIN:
-            auth_token, token = AuthToken.objects.create(user)
+            ـ, token = AuthToken.objects.create(user)
 
             create_user_session(
                 user=user,
