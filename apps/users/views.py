@@ -182,6 +182,15 @@ class VerifyOTPView(generics.GenericAPIView):
         code = serializer.validated_data["code"]
         purpose = serializer.validated_data["purpose"]
 
+        if purpose not in [
+            OTP.Purpose.LOGIN,
+            OTP.Purpose.PHONE_VERIFICATION,
+            ]:
+            return Response(
+                {"detail": "Unsupported OTP purpose."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+                    
         if purpose == OTP.Purpose.PHONE_VERIFICATION:
             if not request.user.is_authenticated:
                 return Response(
@@ -219,7 +228,7 @@ class VerifyOTPView(generics.GenericAPIView):
             )
 
         if purpose == OTP.Purpose.LOGIN:
-            ـ, token = AuthToken.objects.create(user)
+            _, token = AuthToken.objects.create(user)
 
             create_user_session(
                 user=user,
@@ -247,8 +256,3 @@ class VerifyOTPView(generics.GenericAPIView):
                 {"detail": "Phone number verified successfully."},
                 status=status.HTTP_200_OK,
             )
-
-        return Response(
-            {"detail": "Unsupported OTP purpose."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
