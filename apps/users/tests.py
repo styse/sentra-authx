@@ -10,6 +10,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from knox.models import AuthToken
+from rest_framework import status
 from rest_framework.test import APIClient
 from django.urls import reverse
 from unittest.mock import patch
@@ -767,3 +768,21 @@ class VerifyOTPViewTests(TestCase):
 
         another_user.refresh_from_db()
         self.assertFalse(another_user.is_phone_verified)
+        
+    @patch("apps.users.views.OTPService.verify_otp")
+    def test_verify_otp_with_unsupported_purpose(self, mock_verify_otp):
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": self.user.phone_number,
+                "code": "123456",
+                "purpose": OTP.Purpose.PASSWORD_RESET,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["detail"],
+            "Unsupported OTP purpose.",
+        )
+        mock_verify_otp.assert_not_called()
