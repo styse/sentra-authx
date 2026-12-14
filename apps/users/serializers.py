@@ -74,6 +74,6 @@ class OTPVerifySerializer(serializers.Serializer):
         },
     )
     purpose = serializers.ChoiceField(
-        choices=["login", "phone_verification"],
+        choices=["login", "phone_verification","password_reset", "register"],
         default="login",
     )
