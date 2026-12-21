@@ -123,6 +123,7 @@ class LogoutAllView(KnoxLogoutAllView):
 class RequestOTPView(generics.GenericAPIView):
     serializer_class = OTPRequestSerializer
     permission_classes = [AllowAny]
+    authentication_classes = [TokenAuthentication]
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -131,11 +132,26 @@ class RequestOTPView(generics.GenericAPIView):
         phone_number = serializer.validated_data["phone_number"]
         purpose = serializer.validated_data["purpose"]
 
-        user = User.objects.filter(
-            phone_number=phone_number
-        ).first()
+        if purpose == OTP.Purpose.PHONE_VERIFICATION:
+            if not request.user.is_authenticated:
+                return Response(
+                    {"detail": "Authentication required."},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
 
-        # Avoid revealing whether a phone number exists.
+            user = request.user
+
+            if user.phone_number != phone_number:
+                return Response(
+                    {"detail": "Invalid phone number."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        else:
+            user = User.objects.filter(
+                phone_number=phone_number
+            ).first()
+
         if user is None:
             return Response(
                 {"detail": "If the account exists, an OTP will be sent."},
@@ -143,19 +159,17 @@ class RequestOTPView(generics.GenericAPIView):
             )
 
         try:
-            otp, code = OTPService.create_otp(user, purpose)
+            OTPService.create_otp(user, purpose)
         except ValueError as exc:
             return Response(
                 {"detail": str(exc)},
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-
         return Response(
             {"detail": "If the account exists, an OTP will be sent."},
             status=status.HTTP_200_OK,
         )
-
 
 @extend_schema(
     tags=["OTP Authentication"],
