@@ -95,6 +95,22 @@ class RequestOTPViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         mock_create_otp.assert_not_called() 
 
+    def test_phone_verification_requires_authentication(self):
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": self.user.phone_number,
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(
+            response.data["detail"],
+            "Authentication required.",
+        )
+
+
 class VerifyOTPViewTests(TestCase):
     def setUp(self):
         self.client = APIClient()
