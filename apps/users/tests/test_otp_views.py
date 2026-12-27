@@ -110,6 +110,30 @@ class RequestOTPViewTests(TestCase):
             "Authentication required.",
         )
 
+    @patch("apps.users.views.OTPService.create_otp")
+    def test_user_cannot_request_verification_for_another_users_phone(
+        self,
+        mock_create_otp,
+    ):
+        another_user = User.objects.create_user(
+            phone_number="+49111111111",
+            password="TestPassword123!",
+        )
+
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": another_user.phone_number,
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["detail"], "Invalid phone number.")
+        mock_create_otp.assert_not_called()
+
 
 class VerifyOTPViewTests(TestCase):
     def setUp(self):
