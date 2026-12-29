@@ -133,7 +133,32 @@ class RequestOTPViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data["detail"], "Invalid phone number.")
         mock_create_otp.assert_not_called()
+    
+    @patch("apps.users.views.OTPService.create_otp")
+    def test_authenticated_user_can_request_phone_verification(
+        self,
+        mock_create_otp,
+    ):
+        _, token = AuthToken.objects.create(self.user)
 
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Token {token}"
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "phone_number": self.user.phone_number,
+                "purpose": OTP.Purpose.PHONE_VERIFICATION,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        mock_create_otp.assert_called_once_with(
+            self.user,
+            OTP.Purpose.PHONE_VERIFICATION,
+        )
 
 class VerifyOTPViewTests(TestCase):
     def setUp(self):
